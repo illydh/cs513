@@ -3,7 +3,7 @@ import numpy as np
 
 import keras
 from keras.models import Sequential
-from keras.layers import Dense
+from keras.layers import Dense, Input, BatchNormalization
 from keras.callbacks import EarlyStopping, ReduceLROnPlateau, TensorBoard, ModelCheckpoint
 
 def main():
@@ -20,8 +20,19 @@ def main():
     # distance to the car. Simple models will perform well for this problem, but the below 
     # single layer perceptron is too small to perform well. See the keras documentation 
     # https://keras.io/api/layers/ for adding more layers. 
-	model = Sequential()
-	model.add(Dense(1, input_dim=4, kernel_initializer='normal', activation='relu'))
+	# model = Sequential()
+	# model.add(Dense(1, input_dim=4, kernel_initializer='normal', activation='relu'))
+ 
+	model = Sequential(
+		[
+			Input(shape=(4,)),
+			BatchNormalization(),
+			Dense(32, activation='relu'),
+   			Dense(16, activation='relu'),
+      		Dense(1, activation='softplus'),
+		]
+	)
+
 
 	# Define your model architecture here
 
@@ -30,7 +41,7 @@ def main():
 	modelname = "distance_model"
 
 	# ----------- define callbacks ----------- #
-	earlyStopping = EarlyStopping(monitor='val_loss', patience=100, verbose=0, mode='min')
+	earlyStopping = EarlyStopping(monitor='val_loss', patience=5, verbose=0, mode='min')
 	reduce_lr = ReduceLROnPlateau(monitor='val_loss', factor=0.8, patience=20,
 								  verbose=1, epsilon=1e-4, mode='min')
 	
