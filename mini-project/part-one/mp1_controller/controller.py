@@ -28,14 +28,16 @@ class Controller:
 
         Below is some example code where the car just outputs the control value 10.0
         """
-
+        import math
         ego_velocity = obs.ego_velocity
         desired_speed = obs.desired_speed
         dist_to_lead = obs.distance_to_lead
 
         # Do your magic...
-        error, gain = desired_speed - ego_velocity, 10
-        accel = min(10, max(-10, gain * error))
-        
-
-        return (accel, Mode.CRUISING)
+        mode = Mode.CRUISING if dist_to_lead > 40 else Mode.FOLLOWING
+        a_cruise = 10 * (desired_speed - ego_velocity)
+        room = max(0.0, dist_to_lead-9.0)
+        safe = 5.0 * (-0.4 + math.sqrt(0.4**2 + 2 * room / 5.0))
+        a_follow = 5.0 * (safe - ego_velocity)
+        a = min(a_cruise, a_follow)
+        return (min(10, max(-10, a)), mode)
