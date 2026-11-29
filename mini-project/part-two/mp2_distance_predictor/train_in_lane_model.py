@@ -3,7 +3,7 @@ import numpy as np
 
 import keras
 from keras.models import Sequential
-from keras.layers import Dense, Input, BatchNormalization
+from keras.layers import Dense, Input, Normalization, LayerNormalization
 from keras.callbacks import EarlyStopping, ReduceLROnPlateau, TensorBoard, ModelCheckpoint
 
 def main():
@@ -13,7 +13,7 @@ def main():
 
 	X = np.array([eval(bbox_str)[0] for bbox_str in df['bbox']])
 	y = np.isfinite(df['distance']).values
-
+	
 	# ----------- create model ----------- #
 	# This model takes in a bounding box of a car [[xmin, ymin, xmax, ymax]] and
 	# returns the probability of the car being in ego lane. Simple models will perform well
@@ -22,15 +22,27 @@ def main():
 	# more layers. 
 	# model = Sequential()
 	# model.add(Dense(1, input_dim=4, kernel_initializer='normal', activation='sigmoid'))
+ 
+	normalizer = Normalization(axis=-1)
+	normalizer.adapt(X)
+ 
 	model = Sequential(
 		[
 			Input(shape=(4,)),
-			BatchNormalization(),
+			normalizer,
 			Dense(32, activation='relu'),
 			Dense(16, activation='relu'),
 			Dense(1, activation='sigmoid'),
 		]
 	)
+ 
+	# model = XGBClassifier(
+	# 	objective='binary:logistic',
+	# 	n_estimators=100,      # Number of boosting rounds
+	# 	max_depth=3,           # Controls model complexity
+	# 	learning_rate=0.1,     # Step size shrinkage
+	# 	random_state=42
+	# )
 
 	# Define your model architecture here
 
@@ -55,7 +67,7 @@ def main():
 	_ = model.fit(
 		X, y,
 		validation_split=0.3, epochs=1000, batch_size=256,
-		callbacks=[earlyStopping, checkpoint], verbose=1)
+		callbacks=[earlyStopping, checkpoint, tensorboard], verbose=1)
 
 
 if __name__ == '__main__':
