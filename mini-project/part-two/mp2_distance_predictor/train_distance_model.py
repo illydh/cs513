@@ -3,7 +3,7 @@ import numpy as np
 
 import keras
 from keras.models import Sequential
-from keras.layers import Dense, Input, BatchNormalization
+from keras.layers import Dense, Input, BatchNormalization, Normalization
 from keras.callbacks import EarlyStopping, ReduceLROnPlateau, TensorBoard, ModelCheckpoint
 
 def main():
@@ -23,13 +23,17 @@ def main():
 	# model = Sequential()
 	# model.add(Dense(1, input_dim=4, kernel_initializer='normal', activation='relu'))
  
+	normalizer = Normalization(axis=-1)
+	normalizer.adapt(X)
+	
 	model = Sequential(
 		[
 			Input(shape=(4,)),
-			BatchNormalization(),
+			# LayerNormalization(axis=-1),
+			normalizer,
 			Dense(32, activation='relu'),
-   			Dense(16, activation='relu'),
-      		Dense(1, activation='softplus'),
+			Dense(16, activation='relu'),
+			Dense(1, activation='softplus'),
 		]
 	)
 
