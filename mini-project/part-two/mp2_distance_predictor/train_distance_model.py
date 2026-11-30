@@ -1,29 +1,10 @@
 """
-Model structure:
-1. Box geometry layer: a fixed Dense layer that is not trained.
-   It turns the box [x1, y1, x2, y2] into [width, height, bottom edge y].
-   The model does not see the left-right position of the box.
-   The same car at the same distance gives the same estimate anywhere in the lane.
+Structure:
+1. Fixed layer, not trained: box -> [width, height, bottom edge y].
 2. Normalization layer
-3. Hidden layer 1: 64 units, ReLU activation.
-4. Hidden layer 2: 32 units, ReLU activation.
-5. Output layer: 1 unit, softplus activation.
-
-Data processing:
-- Remove frames with no detected car.
-- Remove out-of-lane samples (inf distance).
-- Remove samples with a distance of 0.
-- Remove boxes that are 400 pixels wide or wider. This matches the logic in detect.py.
-- Split the data at random. 80% is used for training and 20% for validation.
-
-Training parameters:
-- Loss: mean_squared_error
-- Optimizer: Adam, learning rate 0.001
-- Batch size: 64
-- Up to 2000 epochs
-- Early stopping: stop when the validation loss does not improve for 50 epochs,
-  and restore the weights with the lowest validation loss
-- Random seed: 0
+3. Dense, 64 units, ReLU
+4. Dense, 32 units, ReLU
+5. Dense, 1 unit, softplus
 """
 
 import ast
@@ -41,7 +22,6 @@ SEED = 0
 VAL_FRACTION = 0.2
 EGO_HOOD_MIN_WIDTH = 400
 
-# Rows: x1, y1, x2, y2. Columns: width, height, bottom edge y.
 BOX_GEOMETRY = np.array([
 	[-1, 0, 0],
 	[0, -1, 0],

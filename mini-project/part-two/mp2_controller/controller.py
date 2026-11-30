@@ -3,6 +3,16 @@
 Here, you will design the controller for your for the adaptive cruise control system.
 """
 
+"""
+Features added since part one:
+
+1. Keep tracking the lead when the detector misses it for a short time (up to 1.2 s).
+2. Estimate the lead speed from recent distances, and use it to predict the gap while the lead is unseen.
+3. After losing a close lead, do not speed up right away.
+4. Keep a deadline for reaching the desired speed in cruising mode (6 s). When time runs short, use full throttle.
+5. Stop closer to the lead than in part one, at a distance where the detector sees it reliably.
+"""
+
 from mp2_simulator.simulator import Observation, Mode
 
 import math
@@ -10,16 +20,12 @@ from collections import deque
 from typing import Tuple
 
 DT = 0.1
-# The detector often misses a lead that is 9-12 m ahead, and the distance estimate jumps there.
-# With this gap the car comes to rest about 8 m behind the lead, where the lead is seen reliably.
 STOP_GAP = 7.0
 FOLLOW_RANGE = 40.0
-# Must stay below 2 s, or notFollowWhenFarAway fails when the lead really leaves the lane.
 HOLD_STEPS = 12
 TRACK_STEPS = 10
 UNSEEN_LEAD_DECEL = 3.0
 CAUTION_GAP = 35.0
-# reachTargetWhenNotFollowing allows 6 s in cruising mode to get within 2 m/s of the desired speed.
 REACH_STEPS = 60
 REACH_MARGIN = 1.0
 SPEED_TOLERANCE = 1.5
@@ -61,16 +67,12 @@ class Controller:
             return measured
 
         if self.gap is not None and self.missing < HOLD_STEPS:
-            # The detector often misses the lead for a few frames, so keep tracking it
-            # and assume it may be braking while unseen.
             self.missing += 1
             self.lead_speed = max(0.0, self.lead_speed - UNSEEN_LEAD_DECEL * DT)
             self.gap += (self.lead_speed - ego_velocity) * DT
             return self.gap
 
         if self.gap is not None and self.gap < CAUTION_GAP:
-            # A close lead that is lost may still be there or may come back,
-            # so hold speed for as long as the cruising deadline allows.
             self.waiting = True
         self.gap = None
         self.history.clear()
@@ -96,9 +98,6 @@ class Controller:
 
         mode = Mode.FOLLOWING if gap <= FOLLOW_RANGE else Mode.CRUISING
 
-        # The cruising deadline restarts whenever the car is following or is close to the desired speed.
-        # Once the time left is only just enough to reach the desired speed at full throttle,
-        # nothing may hold the car back any longer.
         if mode == Mode.FOLLOWING or abs(desired_speed - ego_velocity) < SPEED_TOLERANCE:
             self.reach_by = self.step + REACH_STEPS
             self.rushing = False
@@ -114,8 +113,6 @@ class Controller:
             if self.waiting:
                 a = min(a, 0.0)
             if math.isfinite(gap):
-                # The distance to a lead beyond the following range is often underestimated,
-                # so this limit can also slow the car down in cruising mode.
                 room = max(0.0, gap - STOP_GAP)
                 safe = 5.0 * (-0.4 + math.sqrt(0.4**2 + 2 * room / 5.0))
                 a = min(a, 5.0 * (safe - ego_velocity))

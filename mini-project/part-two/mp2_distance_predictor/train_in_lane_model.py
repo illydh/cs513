@@ -1,46 +1,10 @@
 """
-Model structure:
-1. Box symmetry layers: two fixed Dense layers that are not trained.
-   They turn the box [x1, y1, x2, y2] into
-   [distance from the box center to the image center line, width, height, bottom edge y].
-   The model cannot tell left from right, so it works like mirror augmentation built into the model:
-   a car at the same offset on either side always gets the same answer.
-2. Normalization layer.
-3. Hidden layer 1: 64 units, ReLU activation.
-4. Hidden layer 2: 32 units, ReLU activation.
-5. Output layer: 1 unit, sigmoid activation.
-
-Data processing:
-- Remove frames with no detected car.
-- Label samples with a finite distance as 1, meaning in the ego lane.
-- Label samples with an inf distance as 0, meaning not in the ego lane.
-- Split the data by class ratio. 80% is used for training and 20% for validation.
-- Scale augmentation: the dataset has almost no boxes 20-70 pixels wide near the lane boundary,
-  which is the 8-25 m range that matters most for following.
-  Each sample gets 3 more copies, scaled about the image center by a random factor from 1 to 5.
-  The camera looks straight ahead, so this moves the car closer at the same lateral offset,
-  and the label stays the same.
-  Copies that leave the image or are 400 pixels or wider (the ego hood filter in detect.py) are dropped.
-  The training set and the validation set are augmented separately.
-
-Class imbalance:
-- After augmentation there are about 14 times more in-lane samples than out-of-lane samples.
-- In-lane samples have a weight of 1.
-- Out-of-lane samples have a weight of sqrt(in-lane count / out-of-lane count), about 3.8.
-- This weight balances two errors: missing an out-of-lane car, and calling an in-lane car out of lane.
-- The training set and the validation set use the same weights.
-
-Training parameters:
-- Loss: binary_crossentropy
-- Optimizer: Adam, learning rate 0.001
-- Batch size: 64
-- Up to 1000 epochs
-- Early stopping: stop when the validation loss does not improve for 50 epochs,
-  and restore the weights with the lowest validation loss
-- Random seed: 4. The boundary for boxes 20-70 pixels wide still depends on the seed,
-  from about 0.9 to 1.2 times the box width, and the validation loss does not show which is better.
-  Seeds 0-4 were compared by replaying recorded simulator runs, where the true boundary is about 0.9-1.0.
-  Seed 4 gives about 0.9 at every width; the others are looser at 37-54 pixels.
+Structure:
+1. Two fixed layers, not trained: box -> [distance from box center to image center line, width, height, bottom edge y].
+2. Normalization layer
+3. Dense, 64 units, ReLU
+4. Dense, 32 units, ReLU
+5. Dense, 1 unit, sigmoid
 """
 
 import ast
@@ -61,7 +25,6 @@ EGO_HOOD_MIN_WIDTH = 400
 SCALE_COPIES = 3
 MAX_SCALE = 5.0
 
-# Rows: x1, y1, x2, y2. Columns: center offset, -center offset, width, height, bottom edge y.
 BOX_SIDES = np.array([
 	[0.5, -0.5, -1, 0, 0],
 	[0, 0, 0, -1, 0],
@@ -69,7 +32,6 @@ BOX_SIDES = np.array([
 	[0, 0, 0, 1, 1],
 ], dtype=np.float32)
 BOX_SIDES_BIAS = np.array([-IMAGE_SIZE / 2, IMAGE_SIZE / 2, 0, 0, 0], dtype=np.float32)
-# Rows: the columns above after ReLU. Columns: |center offset|, width, height, bottom edge y.
 BOX_FOLD = np.array([
 	[1, 0, 0, 0],
 	[1, 0, 0, 0],
