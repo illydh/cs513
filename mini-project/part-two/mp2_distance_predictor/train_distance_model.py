@@ -1,9 +1,13 @@
 """
 Model structure:
-1. Normalization layer
-2. Hidden layer 1: 64 units, ReLU activation.
-3. Hidden layer 2: 32 units, ReLU activation.
-4. Output layer: 1 unit, softplus activation.
+1. Box geometry layer: a fixed Dense layer that is not trained.
+   It turns the box [x1, y1, x2, y2] into [width, height, bottom edge y].
+   The model does not see the left-right position of the box.
+   The same car at the same distance gives the same estimate anywhere in the lane.
+2. Normalization layer
+3. Hidden layer 1: 64 units, ReLU activation.
+4. Hidden layer 2: 32 units, ReLU activation.
+5. Output layer: 1 unit, softplus activation.
 
 Data processing:
 - Remove frames with no detected car.
@@ -37,6 +41,14 @@ SEED = 0
 VAL_FRACTION = 0.2
 EGO_HOOD_MIN_WIDTH = 400
 
+# Rows: x1, y1, x2, y2. Columns: width, height, bottom edge y.
+BOX_GEOMETRY = np.array([
+	[-1, 0, 0],
+	[0, -1, 0],
+	[1, 0, 0],
+	[0, 1, 1],
+], dtype=np.float32)
+
 
 def report(model, X, y):
 	pred = model.predict(X, verbose=0).reshape(-1)
@@ -67,18 +79,21 @@ def main():
 	X_train, X_val, y_train, y_val = train_test_split(
 		X, y, test_size=VAL_FRACTION, random_state=SEED)
 
+	geometry = Dense(BOX_GEOMETRY.shape[1], use_bias=False, trainable=False, name='box_geometry')
 	normalizer = Normalization()
-	normalizer.adapt(X_train)
+	normalizer.adapt(X_train @ BOX_GEOMETRY)
 
 	model = Sequential(
 		[
 			Input(shape=(4,)),
+			geometry,
 			normalizer,
 			Dense(64, activation='relu'),
 			Dense(32, activation='relu'),
 			Dense(1, activation='softplus'),
 		]
 	)
+	geometry.set_weights([BOX_GEOMETRY])
 
 	opt = keras.optimizers.Adam(learning_rate=0.001)
 	model.compile(loss='mean_squared_error', optimizer=opt)
