@@ -53,7 +53,11 @@ class Controller:
         mean_step = sum(steps) / len(steps)
         mean_dist = sum(dists) / len(dists)
         var = sum((s - mean_step) ** 2 for s in steps)
-        slope = sum((s - mean_step) * (d - mean_dist) for s, d in zip(steps, dists)) / var / DT
+        slope = (
+            sum((s - mean_step) * (d - mean_dist) for s, d in zip(steps, dists))
+            / var
+            / DT
+        )
         mean_ego = sum(v for _, _, v in self.history) / len(self.history)
         return max(0.0, mean_ego + slope)
 
@@ -98,12 +102,17 @@ class Controller:
 
         mode = Mode.FOLLOWING if gap <= FOLLOW_RANGE else Mode.CRUISING
 
-        if mode == Mode.FOLLOWING or abs(desired_speed - ego_velocity) < SPEED_TOLERANCE:
+        if (
+            mode == Mode.FOLLOWING
+            or abs(desired_speed - ego_velocity) < SPEED_TOLERANCE
+        ):
             self.reach_by = self.step + REACH_STEPS
             self.rushing = False
         else:
             time_left = (self.reach_by - self.step) * DT - REACH_MARGIN
-            time_needed = (desired_speed - SPEED_TOLERANCE - ego_velocity) / FULL_THROTTLE_ACCEL
+            time_needed = (
+                desired_speed - SPEED_TOLERANCE - ego_velocity
+            ) / FULL_THROTTLE_ACCEL
             if time_left <= time_needed:
                 self.rushing = True
                 self.waiting = False

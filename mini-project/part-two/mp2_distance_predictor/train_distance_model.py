@@ -79,7 +79,9 @@ def main():
 	model.compile(loss='mean_squared_error', optimizer=opt)
 	modelname = "distance_model"
 
-	early_stopping = EarlyStopping(monitor='val_loss', patience=50, mode='min', restore_best_weights=True)
+	early_stopping = EarlyStopping(
+		monitor='val_loss', patience=50, mode='min', restore_best_weights=True
+	)
 
 	model.fit(
 		X_train, y_train,
@@ -90,10 +92,21 @@ def main():
 	model.save(f'{modelname}.h5')
 
 	loaded = load_model(f'{modelname}.h5')
-	assert np.allclose(model.predict(X_val, verbose=0), loaded.predict(X_val, verbose=0), atol=1e-3)
+	assert np.allclose(
+		model.predict(X_val, verbose=0),
+		loaded.predict(X_val, verbose=0),
+		atol=1e-3,
+	)
 	sample_box = np.array([[int(v) for v in X_val[0]]])
-	print('simulator-style call:', sample_box.tolist(), '->', float(loaded(sample_box)[0, 0].numpy()),
-		  'm, true', float(y_val[0]), 'm')
+	print(
+		'simulator-style call:',
+		sample_box.tolist(),
+		'->',
+		float(loaded(sample_box)[0, 0].numpy()),
+		'm, true',
+		float(y_val[0]),
+		'm',
+	)
 
 	print('\nValidation set:')
 	report(loaded, X_val, y_val)

@@ -49,10 +49,16 @@ def add_scaled_copies(X, y, rng):
 	center = IMAGE_SIZE / 2
 	X_all, y_all = [X], [y]
 	for _ in range(SCALE_COPIES):
-		scale = np.exp(rng.uniform(0, np.log(MAX_SCALE), size=(len(X), 1))).astype(np.float32)
+		scale = np.exp(
+			rng.uniform(0, np.log(MAX_SCALE), size=(len(X), 1))
+		).astype(np.float32)
 		X_scaled = center + scale * (X - center)
-		keep = ((X_scaled[:, 0] >= 0) & (X_scaled[:, 2] <= IMAGE_SIZE) & (X_scaled[:, 3] <= IMAGE_SIZE)
-				& (X_scaled[:, 2] - X_scaled[:, 0] < EGO_HOOD_MIN_WIDTH))
+		keep = (
+			(X_scaled[:, 0] >= 0)
+			& (X_scaled[:, 2] <= IMAGE_SIZE)
+			& (X_scaled[:, 3] <= IMAGE_SIZE)
+			& (X_scaled[:, 2] - X_scaled[:, 0] < EGO_HOOD_MIN_WIDTH)
+		)
 		X_all.append(X_scaled[keep])
 		y_all.append(y[keep])
 	return np.concatenate(X_all), np.concatenate(y_all)
@@ -77,7 +83,10 @@ def report(model, X, y):
 		out_caught = np.sum(~true_in[sel] & ~pred_in[sel])
 		in_total = np.sum(true_in[sel])
 		in_missed = np.sum(true_in[sel] & ~pred_in[sel])
-		print(f'{name}: out-of-lane caught {out_caught}/{out_total}, in-lane missed {in_missed}/{in_total}')
+		print(
+			f'{name}: out-of-lane caught {out_caught}/{out_total}, '
+			f'in-lane missed {in_missed}/{in_total}'
+		)
 
 
 def main():
@@ -123,7 +132,9 @@ def main():
 	model.compile(loss='binary_crossentropy', optimizer=opt, metrics=['accuracy'])
 	modelname = "in_lane_model"
 
-	early_stopping = EarlyStopping(monitor='val_loss', patience=50, mode='min', restore_best_weights=True)
+	early_stopping = EarlyStopping(
+		monitor='val_loss', patience=50, mode='min', restore_best_weights=True
+	)
 
 	model.fit(
 		X_train, y_train,
@@ -135,9 +146,18 @@ def main():
 	model.save(f'{modelname}.h5')
 
 	loaded = load_model(f'{modelname}.h5')
-	assert np.allclose(model.predict(X_val, verbose=0), loaded.predict(X_val, verbose=0), atol=1e-5)
+	assert np.allclose(
+		model.predict(X_val, verbose=0),
+		loaded.predict(X_val, verbose=0),
+		atol=1e-5,
+	)
 	sample_box = np.array([[int(v) for v in X_val[0]]])
-	print('simulator-style call:', sample_box.tolist(), '->', float(loaded(sample_box)[0, 0].numpy()))
+	print(
+		'simulator-style call:',
+		sample_box.tolist(),
+		'->',
+		float(loaded(sample_box)[0, 0].numpy()),
+	)
 
 	print('\nValidation set:')
 	report(loaded, X_val, y_val)
