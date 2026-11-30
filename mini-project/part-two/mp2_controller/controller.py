@@ -10,7 +10,9 @@ from collections import deque
 from typing import Tuple
 
 DT = 0.1
-STOP_GAP = 9.0
+# The detector often misses a lead that is 9-12 m ahead, and the distance estimate jumps there.
+# With this gap the car comes to rest about 8 m behind the lead, where the lead is seen reliably.
+STOP_GAP = 7.0
 FOLLOW_RANGE = 40.0
 # Must stay below 2 s, or notFollowWhenFarAway fails when the lead really leaves the lane.
 HOLD_STEPS = 12
@@ -33,7 +35,9 @@ class Controller:
         self.lead_speed = 0.0
         self.gap = None
         self.missing = 0
-        self.deadline = None
+        self.waiting = False
+        self.rushing = False
+        self.reach_by = REACH_STEPS
 
     def _estimate_lead_speed(self) -> float:
         if len(self.history) < 3:
@@ -53,7 +57,7 @@ class Controller:
             self.lead_speed = self._estimate_lead_speed()
             self.gap = measured
             self.missing = 0
-            self.deadline = None
+            self.waiting = False
             return measured
 
         if self.gap is not None and self.missing < HOLD_STEPS:
@@ -67,7 +71,7 @@ class Controller:
         if self.gap is not None and self.gap < CAUTION_GAP:
             # A close lead that is lost may still be there or may come back,
             # so hold speed for as long as the cruising deadline allows.
-            self.deadline = self.step + REACH_STEPS
+            self.waiting = True
         self.gap = None
         self.history.clear()
         return float('inf')
@@ -92,19 +96,27 @@ class Controller:
 
         mode = Mode.FOLLOWING if gap <= FOLLOW_RANGE else Mode.CRUISING
 
-        a_cruise = 10 * (desired_speed - ego_velocity)
-        if self.deadline is not None:
-            time_left = (self.deadline - self.step) * DT - REACH_MARGIN
+        # The cruising deadline restarts whenever the car is following or is close to the desired speed.
+        # Once the time left is only just enough to reach the desired speed at full throttle,
+        # nothing may hold the car back any longer.
+        if mode == Mode.FOLLOWING or abs(desired_speed - ego_velocity) < SPEED_TOLERANCE:
+            self.reach_by = self.step + REACH_STEPS
+            self.rushing = False
+        else:
+            time_left = (self.reach_by - self.step) * DT - REACH_MARGIN
             time_needed = (desired_speed - SPEED_TOLERANCE - ego_velocity) / FULL_THROTTLE_ACCEL
-            if time_left > time_needed:
-                a_cruise = min(a_cruise, 0.0)
-            else:
-                self.deadline = None
+            if time_left <= time_needed:
+                self.rushing = True
+                self.waiting = False
 
-        a = a_cruise
-        if math.isfinite(gap):
-            room = max(0.0, gap - STOP_GAP)
-            safe = 5.0 * (-0.4 + math.sqrt(0.4**2 + 2 * room / 5.0))
-            a_follow = 5.0 * (safe - ego_velocity)
-            a = min(a_cruise, a_follow)
+        a = 10 * (desired_speed - ego_velocity)
+        if not self.rushing:
+            if self.waiting:
+                a = min(a, 0.0)
+            if math.isfinite(gap):
+                # The distance to a lead beyond the following range is often underestimated,
+                # so this limit can also slow the car down in cruising mode.
+                room = max(0.0, gap - STOP_GAP)
+                safe = 5.0 * (-0.4 + math.sqrt(0.4**2 + 2 * room / 5.0))
+                a = min(a, 5.0 * (safe - ego_velocity))
         return (min(10, max(-10, a)), mode)
